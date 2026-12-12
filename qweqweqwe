@@ -1,0 +1,503 @@
+--!strict
+-- CONTROL OVERRIDE | PREMIUM GLASS EDITION
+-- Full control toggle + animated glass UI.
+-- Dragging never triggers a click.
+
+local Players = game:GetService("Players")
+local TweenService = game:GetService("TweenService")
+local UIS = game:GetService("UserInputService")
+
+local player = Players.LocalPlayer
+
+-- CONFIG
+local KEPT_LOCKS = {}
+local DRAG_THRESHOLD = 6
+
+-- CONTROL LOCKS
+local ControlLocks
+
+local ok, err = pcall(function()
+    ControlLocks = require(
+        game.ReplicatedStorage.Shared.Game.ControlLocks
+    )
+end)
+
+if not ok or type(ControlLocks) ~= "table" then
+    warn("[ControlOverride] Module error:", err)
+    return
+end
+
+local realSet = ControlLocks.set
+local enabled = true
+
+local function applyOverride()
+    if enabled then
+        realSet(KEPT_LOCKS)
+
+        ControlLocks.set = function(_newLocks)
+            realSet(KEPT_LOCKS)
+        end
+    else
+        ControlLocks.set = realSet
+    end
+end
+
+-- CLEANUP
+local old = player.PlayerGui:FindFirstChild("ControlOverrideGui")
+if old then
+    old:Destroy()
+end
+
+-- HELPERS
+local function addCorner(parent, radius)
+    local c = Instance.new("UICorner")
+    c.CornerRadius = UDim.new(0, radius)
+    c.Parent = parent
+    return c
+end
+
+local function tween(object, duration, properties, style, direction)
+    local t = TweenService:Create(
+        object,
+        TweenInfo.new(
+            duration,
+            style or Enum.EasingStyle.Quint,
+            direction or Enum.EasingDirection.Out
+        ),
+        properties
+    )
+
+    t:Play()
+    return t
+end
+
+-- GUI
+local gui = Instance.new("ScreenGui")
+gui.Name = "ControlOverrideGui"
+gui.ResetOnSpawn = false
+gui.DisplayOrder = 100
+gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+
+-- SHADOW
+local shadow = Instance.new("ImageLabel")
+shadow.Name = "Shadow"
+shadow.AnchorPoint = Vector2.new(0.5, 0.5)
+shadow.Position = UDim2.new(0.5, 0, 1, -77)
+shadow.Size = UDim2.fromOffset(350, 112)
+shadow.BackgroundTransparency = 1
+shadow.Image = "rbxassetid://6014261993"
+shadow.ImageColor3 = Color3.fromRGB(0, 0, 0)
+shadow.ImageTransparency = 0.38
+shadow.ScaleType = Enum.ScaleType.Slice
+shadow.SliceCenter = Rect.new(49, 49, 450, 450)
+shadow.ZIndex = 0
+shadow.Parent = gui
+
+-- MAIN PANEL
+local main = Instance.new("Frame")
+main.Name = "GlassButton"
+main.Size = UDim2.fromOffset(310, 76)
+main.Position = UDim2.new(0.5, -155, 1, -115)
+main.BackgroundColor3 = Color3.fromRGB(19, 25, 36)
+main.BackgroundTransparency = 0.12
+main.BorderSizePixel = 0
+main.ClipsDescendants = true
+main.ZIndex = 2
+main.Parent = gui
+
+addCorner(main, 19)
+
+local gradient = Instance.new("UIGradient")
+gradient.Color = ColorSequence.new({
+    ColorSequenceKeypoint.new(0, Color3.fromRGB(39, 51, 69)),
+    ColorSequenceKeypoint.new(0.5, Color3.fromRGB(18, 27, 40)),
+    ColorSequenceKeypoint.new(1, Color3.fromRGB(34, 43, 59))
+})
+gradient.Rotation = 35
+gradient.Parent = main
+
+-- ANIMATED BORDER
+local stroke = Instance.new("UIStroke")
+stroke.Thickness = 1.6
+stroke.Transparency = 0.1
+stroke.Color = Color3.fromRGB(80, 255, 150)
+stroke.Parent = main
+
+local strokeGradient = Instance.new("UIGradient")
+strokeGradient.Color = ColorSequence.new({
+    ColorSequenceKeypoint.new(0, Color3.fromRGB(80, 255, 170)),
+    ColorSequenceKeypoint.new(0.5, Color3.fromRGB(100, 175, 255)),
+    ColorSequenceKeypoint.new(1, Color3.fromRGB(80, 255, 170))
+})
+strokeGradient.Parent = stroke
+
+-- CONTENT
+local content = Instance.new("Frame")
+content.Name = "Content"
+content.BackgroundTransparency = 1
+content.Size = UDim2.fromScale(1, 1)
+content.ZIndex = 4
+content.Parent = main
+
+addCorner(content, 19)
+
+-- GLASS SHINE
+local shine = Instance.new("Frame")
+shine.Name = "GlassShine"
+shine.AnchorPoint = Vector2.new(0.5, 0.5)
+shine.Size = UDim2.new(0, 48, 1, 35)
+shine.Position = UDim2.new(0, -55, 0.5, 0)
+shine.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+shine.BackgroundTransparency = 0.86
+shine.BorderSizePixel = 0
+shine.Rotation = 14
+shine.ZIndex = 3
+shine.Parent = main
+
+addCorner(shine, 8)
+
+local shineGradient = Instance.new("UIGradient")
+shineGradient.Transparency = NumberSequence.new({
+    NumberSequenceKeypoint.new(0, 1),
+    NumberSequenceKeypoint.new(0.5, 0.25),
+    NumberSequenceKeypoint.new(1, 1)
+})
+shineGradient.Parent = shine
+
+-- TITLE
+local title = Instance.new("TextLabel")
+title.Name = "Title"
+title.Position = UDim2.fromOffset(42, 12)
+title.Size = UDim2.new(1, -100, 0, 23)
+title.BackgroundTransparency = 1
+title.Text = "CONTROL OVERRIDE"
+title.TextColor3 = Color3.fromRGB(245, 249, 255)
+title.TextSize = 14
+title.Font = Enum.Font.GothamBold
+title.TextXAlignment = Enum.TextXAlignment.Left
+title.ZIndex = 5
+title.Parent = content
+
+-- SHINY TITLE GRADIENT
+local titleGradient = Instance.new("UIGradient")
+titleGradient.Color = ColorSequence.new({
+    ColorSequenceKeypoint.new(0, Color3.fromRGB(190, 205, 220)),
+    ColorSequenceKeypoint.new(0.45, Color3.fromRGB(255, 255, 255)),
+    ColorSequenceKeypoint.new(0.55, Color3.fromRGB(180, 225, 255)),
+    ColorSequenceKeypoint.new(1, Color3.fromRGB(220, 230, 245))
+})
+titleGradient.Parent = title
+
+-- SUBTITLE
+local subtitle = Instance.new("TextLabel")
+subtitle.Name = "Subtitle"
+subtitle.Position = UDim2.fromOffset(42, 35)
+subtitle.Size = UDim2.new(1, -100, 0, 19)
+subtitle.BackgroundTransparency = 1
+subtitle.Text = "Full player control enabled"
+subtitle.TextColor3 = Color3.fromRGB(165, 180, 195)
+subtitle.TextSize = 10
+subtitle.Font = Enum.Font.GothamMedium
+subtitle.TextXAlignment = Enum.TextXAlignment.Left
+subtitle.ZIndex = 5
+subtitle.Parent = content
+
+-- STATUS LIGHT
+local indicator = Instance.new("Frame")
+indicator.Name = "StatusIndicator"
+indicator.Size = UDim2.fromOffset(10, 10)
+indicator.Position = UDim2.fromOffset(20, 20)
+indicator.BackgroundColor3 = Color3.fromRGB(80, 255, 140)
+indicator.BorderSizePixel = 0
+indicator.ZIndex = 5
+indicator.Parent = content
+
+addCorner(indicator, 5)
+
+local indicatorStroke = Instance.new("UIStroke")
+indicatorStroke.Thickness = 3
+indicatorStroke.Transparency = 0.55
+indicatorStroke.Color = Color3.fromRGB(80, 255, 140)
+indicatorStroke.Parent = indicator
+
+-- STATUS BADGE
+local status = Instance.new("TextLabel")
+status.Name = "Status"
+status.AnchorPoint = Vector2.new(1, 0.5)
+status.Position = UDim2.new(1, -17, 0.5, 0)
+status.Size = UDim2.fromOffset(58, 25)
+status.BackgroundColor3 = Color3.fromRGB(25, 100, 65)
+status.BackgroundTransparency = 0.25
+status.Text = "ON"
+status.TextColor3 = Color3.fromRGB(135, 255, 180)
+status.TextSize = 11
+status.Font = Enum.Font.GothamBold
+status.ZIndex = 5
+status.Parent = content
+
+addCorner(status, 8)
+
+local statusStroke = Instance.new("UIStroke")
+statusStroke.Thickness = 1
+statusStroke.Transparency = 0.4
+statusStroke.Color = Color3.fromRGB(90, 255, 160)
+statusStroke.Parent = status
+
+-- INVISIBLE INTERACTION
+local click = Instance.new("TextButton")
+click.Name = "Interaction"
+click.Size = UDim2.fromScale(1, 1)
+click.BackgroundTransparency = 1
+click.Text = ""
+click.AutoButtonColor = false
+click.ZIndex = 10
+click.Parent = main
+
+addCorner(click, 19)
+
+-- REFRESH
+local green = Color3.fromRGB(80, 255, 150)
+local red = Color3.fromRGB(255, 95, 110)
+
+local function refresh()
+    local color = enabled and green or red
+
+    tween(indicator, 0.4, {
+        BackgroundColor3 = color
+    })
+
+    tween(indicatorStroke, 0.4, {
+        Color = color
+    })
+
+    tween(stroke, 0.4, {
+        Color = color
+    })
+
+    tween(statusStroke, 0.4, {
+        Color = color
+    })
+
+    tween(status, 0.4, {
+        TextColor3 = enabled
+            and Color3.fromRGB(135, 255, 180)
+            or Color3.fromRGB(255, 150, 155),
+
+        BackgroundColor3 = enabled
+            and Color3.fromRGB(25, 100, 65)
+            or Color3.fromRGB(110, 40, 50)
+    })
+
+    status.Text = enabled and "ON" or "OFF"
+
+    subtitle.Text = enabled
+        and "Full player control enabled"
+        or "Normal game countdown control"
+end
+
+-- RIPPLE
+local function createRipple()
+    local ripple = Instance.new("Frame")
+    ripple.Name = "Ripple"
+    ripple.AnchorPoint = Vector2.new(0.5, 0.5)
+    ripple.Position = UDim2.fromScale(0.5, 0.5)
+    ripple.Size = UDim2.fromOffset(5, 5)
+    ripple.BackgroundColor3 = Color3.new(1, 1, 1)
+    ripple.BackgroundTransparency = 0.65
+    ripple.BorderSizePixel = 0
+    ripple.ZIndex = 3
+    ripple.Parent = main
+
+    addCorner(ripple, 100)
+
+    tween(ripple, 0.6, {
+        Size = UDim2.fromOffset(350, 120),
+        BackgroundTransparency = 1
+    })
+
+    task.delay(0.65, function()
+        ripple:Destroy()
+    end)
+end
+
+-- TOGGLE
+local function toggleControl()
+    enabled = not enabled
+    applyOverride()
+    refresh()
+    createRipple()
+
+    tween(main, 0.12, {
+        Size = UDim2.fromOffset(304, 73)
+    })
+
+    task.delay(0.12, function()
+        if main.Parent then
+            tween(main, 0.3, {
+                Size = UDim2.fromOffset(310, 76)
+            })
+        end
+    end)
+end
+
+-- HOVER
+click.MouseEnter:Connect(function()
+    tween(main, 0.25, {
+        BackgroundTransparency = 0.04
+    })
+
+    tween(stroke, 0.25, {
+        Thickness = 2.2
+    })
+end)
+
+click.MouseLeave:Connect(function()
+    tween(main, 0.25, {
+        BackgroundTransparency = 0.12
+    })
+
+    tween(stroke, 0.25, {
+        Thickness = 1.6
+    })
+end)
+
+-- DRAG AND CLICK DETECTION
+local dragging = false
+local moved = false
+local dragStart: Vector3? = nil
+local startPosition: UDim2? = nil
+local dragInput: InputObject? = nil
+
+click.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1
+        or input.UserInputType == Enum.UserInputType.Touch then
+
+        dragging = true
+        moved = false
+        dragStart = input.Position
+        startPosition = main.Position
+    end
+end)
+
+click.InputChanged:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseMovement
+        or input.UserInputType == Enum.UserInputType.Touch then
+
+        dragInput = input
+    end
+end)
+
+UIS.InputChanged:Connect(function(input)
+    if not dragging or input ~= dragInput
+        or not dragStart or not startPosition then
+        return
+    end
+
+    local delta = input.Position - dragStart
+
+    if delta.Magnitude > DRAG_THRESHOLD then
+        moved = true
+    end
+
+    if moved then
+        main.Position = UDim2.new(
+            startPosition.X.Scale,
+            startPosition.X.Offset + delta.X,
+            startPosition.Y.Scale,
+            startPosition.Y.Offset + delta.Y
+        )
+
+        shadow.Position = UDim2.new(
+            main.Position.X.Scale,
+            main.Position.X.Offset + main.AbsoluteSize.X / 2,
+            main.Position.Y.Scale,
+            main.Position.Y.Offset + main.AbsoluteSize.Y / 2
+        )
+    end
+end)
+
+UIS.InputEnded:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1
+        or input.UserInputType == Enum.UserInputType.Touch then
+
+        if dragging then
+            if not moved then
+                toggleControl()
+            end
+
+            dragging = false
+            moved = false
+            dragStart = nil
+            startPosition = nil
+            dragInput = nil
+        end
+    end
+end)
+
+-- SLOW GLASS REFLECTION
+task.spawn(function()
+    while gui.Parent do
+        shine.Position = UDim2.new(0, -55, 0.5, 0)
+
+        local animation = tween(shine, 2.2, {
+            Position = UDim2.new(1, 55, 0.5, 0)
+        }, Enum.EasingStyle.Sine)
+
+        animation.Completed:Wait()
+        task.wait(2.5)
+    end
+end)
+
+-- ANIMATED BORDER
+task.spawn(function()
+    while gui.Parent do
+        tween(strokeGradient, 5, {
+            Rotation = 360
+        }, Enum.EasingStyle.Linear)
+
+        task.wait(5)
+
+        if strokeGradient.Parent then
+            strokeGradient.Rotation = 0
+        end
+    end
+end)
+
+-- SHINY TITLE ANIMATION
+task.spawn(function()
+    while gui.Parent do
+        titleGradient.Offset = Vector2.new(-1, 0)
+
+        local animation = tween(titleGradient, 3, {
+            Offset = Vector2.new(1, 0)
+        }, Enum.EasingStyle.Sine)
+
+        animation.Completed:Wait()
+        task.wait(1.5)
+    end
+end)
+
+-- STATUS PULSE
+task.spawn(function()
+    while gui.Parent do
+        tween(indicatorStroke, 0.9, {
+            Transparency = 0.2
+        }, Enum.EasingStyle.Sine)
+
+        task.wait(0.9)
+
+        tween(indicatorStroke, 0.9, {
+            Transparency = 0.75
+        }, Enum.EasingStyle.Sine)
+
+        task.wait(0.9)
+    end
+end)
+
+-- INITIALIZE
+gui.Parent = player:WaitForChild("PlayerGui")
+
+applyOverride()
+refresh()
+
+print("[ControlOverride] Premium Glass UI loaded!")
